@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Core storage & config for BANK OF NOWSOW Amazon Connect
+
+Parameters:
+  ConnectInstanceId:
+    Type: String
+    Description: Existing Amazon Connect instance ID
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+  ProjectName:
+    Type: String
+    Default: BankOfNowsowCC
+  RecordingBucketName:
+    Type: String
+    Description: S3 bucket for call recordings
+
+Resources:
+  RecordingBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref RecordingBucketName
+      VersioningConfiguration:
+        Status: Enabled
+
+  RecordingKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: KMS key for BANK OF NOWSOW Connect recordings
+      Enabled: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: Allow root account
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::${AWS::AccountId}:root
+            Action: 'kms:*'
+            Resource: '*'
+
+  ConnectCallRecordingStorageConfig:
+    Type: AWS::Connect::InstanceStorageConfig
+    Properties:
+      InstanceArn: !Sub arn:aws:connect:${AWS::Region}:${AWS::AccountId}:instance/${ConnectInstanceId}
+      ResourceType: CALL_RECORDINGS
+      StorageType: S3
+      S3Config:
+        BucketName: !Ref RecordingBucketName
+        BucketPrefix: !Sub ${ProjectName}/${Environment}/recordings
+        EncryptionConfig:
+          EncryptionType: KMS
+          KeyId: !Ref RecordingKey
+
+Outputs:
+  RecordingBucketName:
+    Value: !Ref RecordingBucketName
+  ConnectInstanceArn:
+    Value: !Sub arn:aws:connect:${AWS::Region}:${AWS::AccountId}:instance/${ConnectInstanceId}
